@@ -359,6 +359,24 @@ audio.volume = 0.8;
 let isPlaying = false;
 let shouldRetryAutoplay = false;
 let skippedMissingTracks = 0;
+let shuffledRemaining = [];
+
+function getShuffledNextItem() {
+
+    const playlist = Array.from(playlistItems);
+    const activeItem = playlist.find(item => item.classList.contains("active"));
+
+    // Refill only after every other track has had a turn.
+    if (!shuffledRemaining.length) {
+        shuffledRemaining = playlist.filter(item => item !== activeItem);
+        for (let i = shuffledRemaining.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffledRemaining[i], shuffledRemaining[j]] = [shuffledRemaining[j], shuffledRemaining[i]];
+        }
+    }
+
+    return shuffledRemaining.shift() || activeItem;
+}
 
 function toggleMusic() {
 
@@ -502,6 +520,9 @@ function selectPlaylistItem(item, shouldPlay) {
     const artist = item.dataset.artist || "";
     const src = item.dataset.src;
 
+    // If the user picks a song manually, don't queue it again in this shuffle round.
+    shuffledRemaining = shuffledRemaining.filter(queuedItem => queuedItem !== item);
+
     playlistItems.forEach(playlistItem => {
         playlistItem.classList.remove("active");
     });
@@ -563,16 +584,7 @@ if (activePlaylistItem) {
 }
 
 audio.addEventListener("ended", () => {
-
-    const playlist = Array.from(playlistItems);
-    const currentIndex = playlist.findIndex(item =>
-        item.classList.contains("active")
-    );
-
-    const nextItem =
-        playlist[(currentIndex + 1) % playlist.length];
-
-    selectPlaylistItem(nextItem, true);
+    selectPlaylistItem(getShuffledNextItem(), true);
 });
 
 audio.addEventListener("error", () => {
@@ -589,14 +601,7 @@ audio.addEventListener("error", () => {
 
     skippedMissingTracks += 1;
 
-    const currentIndex = playlist.findIndex(item =>
-        item.classList.contains("active")
-    );
-
-    const nextItem =
-        playlist[(currentIndex + 1) % playlist.length];
-
-    selectPlaylistItem(nextItem, isPlaying);
+    selectPlaylistItem(getShuffledNextItem(), isPlaying);
 });
 
 audio.addEventListener("playing", () => {
